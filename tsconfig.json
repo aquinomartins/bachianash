@@ -1,1 +1,1 @@
-{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noUncheckedIndexedAccess":true,"outDir":"dist","rootDir":"."},"include":["src/**/*.ts","simulator/**/*.ts"]}
+{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noUncheckedIndexedAccess":true,"outDir":"dist/core","rootDir":".","lib":["ES2022","DOM","DOM.Iterable"]},"include":["src/**/*.ts","simulator/**/*.ts"]}
