@@ -9,3 +9,4 @@
 - Simulators and future firmware obey the same protocol.
 - Behavioral changes require tests.
 - Do not introduce dependencies or architectural complexity without demonstrated need.
+- The visual interface is a projection of domain state and events. It neither implements nor duplicates protocol rules.
