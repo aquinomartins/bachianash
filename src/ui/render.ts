@@ -4,6 +4,12 @@ import type { SimulationProjection } from './simulation-controller.js';
 const escape = (value: unknown): string => String(value).replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char] ?? char));
 const summary = (event: DomainEvent): string => escape(Object.entries(event.payload).map(([key,value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`).join(' · ') || '—');
 const eventClass = (event: DomainEvent): string => ['TOUCH','MOVEMENT','LIGHT'].includes(event.type) ? 'action' : event.type.startsWith('RECEIVED_') ? 'received' : event.objectId === 'A' ? 'object-a' : event.objectId === 'B' ? 'object-b' : 'coupling-event';
+export interface TimelineGroup { readonly timestamp: number; readonly events: readonly DomainEvent[] }
+export function groupEventsByTimestamp(events: readonly DomainEvent[]): readonly TimelineGroup[] {
+  const groups = new Map<number, DomainEvent[]>();
+  for (const event of events) { const group = groups.get(event.timestamp); if (group) group.push(event); else groups.set(event.timestamp, [event]); }
+  return [...groups].map(([timestamp, groupedEvents]) => Object.freeze({ timestamp, events: Object.freeze(groupedEvents) }));
+}
 
 export function shell(): string { return `
   <header class="masthead"><div><p class="eyebrow">BACHIANASH</p><h1>Art Mechanism <span>— Simulador de Acoplamento</span></h1></div><ul class="status-strip"><li>Protocolo 1.0</li><li>Operação local</li><li>Sem infraestrutura externa</li></ul></header>
@@ -19,8 +25,8 @@ export function render(root: HTMLElement, view: SimulationProjection, selectedId
   const help = root.querySelector('#control-help'); if (help) help.textContent = view.canTouch ? 'Acoplamento ativo: a interação touch(A) está disponível.' : !view.started ? 'Use ACOPLAR para iniciar o handshake real.' : state === 'DISCONNECTED' ? 'Execução desacoplada. Use REINICIAR para criar uma nova execução.' : 'TOCAR A será habilitado quando C_AB atingir ACTIVE.';
   const elapsedNode = root.querySelector('#elapsed'); if (elapsedNode) elapsedNode.textContent = `${String(elapsed).padStart(4,'0')} ms / 5000 ms`;
   const progress = root.querySelector<HTMLElement>('#timeline-progress'); if (progress) progress.style.width = `${elapsed / 50}%`;
-  const couplingEvents = events.filter(event => event.objectId === 'C_AB'); const markers = root.querySelector('#timeline-markers'); if (markers) markers.innerHTML = couplingEvents.map(event => `<button class="marker ${event.eventId===selectedId?'selected':''}" data-event-id="${event.eventId}" style="left:${Math.min(event.timestamp,5000)/50}%" aria-label="${escape(event.type)}, ${event.timestamp} milissegundos"><span>${escape(event.type)}</span></button>`).join('');
+  const groups = groupEventsByTimestamp(events); const markers = root.querySelector('#timeline-markers'); if (markers) markers.innerHTML = groups.map(group => { const key = `time:${group.timestamp}`; const label = `${String(group.timestamp).padStart(4,'0')} ms — ${group.events.length} ${group.events.length === 1 ? 'evento' : 'eventos'}`; return `<button class="marker ${key===selectedId?'selected':''}" data-timestamp="${group.timestamp}" style="left:${Math.min(group.timestamp,5000)/50}%" aria-label="${label}"><span>${label}</span></button>`; }).join('');
   const eventList = root.querySelector('#event-list'); if (eventList) eventList.innerHTML = events.length ? events.map(event => `<button role="listitem" class="event-row ${eventClass(event)} ${event.eventId===selectedId?'selected':''}" data-event-id="${event.eventId}"><time>${String(event.timestamp).padStart(4,'0')} ms</time><strong>${escape(event.objectId)}</strong><span>${escape(event.type)}</span><small>v${event.protocolVersion} · ${summary(event)}</small></button>`).join('') : '<p class="empty">Nenhum evento registrado nesta execução.</p>';
   const count = root.querySelector('#event-count'); if (count) count.textContent = `${events.length} eventos`;
-  const selected = events.find(event => event.eventId === selectedId); const detail = root.querySelector('#event-detail'); if (detail && selected) detail.textContent = JSON.stringify(selected, null, 2);
+  const selected = events.find(event => event.eventId === selectedId); const selectedGroup = selectedId?.startsWith('time:') ? groups.find(group => `time:${group.timestamp}` === selectedId) : undefined; const detail = root.querySelector('#event-detail'); if (detail && (selected || selectedGroup)) detail.textContent = JSON.stringify(selected ?? selectedGroup?.events, null, 2);
 }

@@ -8,7 +8,7 @@ export class Agent {
   readonly state: AgentState = { phase: 'DISCONNECTED', light: 'off', kinetic: 'still' };
   readonly memory: ProtocolMessage[] = [];
   constructor(readonly definition: AgentDefinition, private readonly transport: Transport, readonly events: EventLog) { transport.register(definition.id, value => this.receive(value)); }
-  transition(phase: AgentPhase, at: number): void { this.state.phase = phase; this.events.append(this.definition.id, phase, at); }
+  transition(phase: AgentPhase, at: number): void { if (this.state.phase === phase) return; this.state.phase = phase; this.events.append(this.definition.id, phase, at); }
   send(type: ProtocolMessage['type'], receiverId: string, at: number, payload: Record<string, unknown> = {}): void { this.transport.send(message(type, this.definition.id, receiverId, at, payload)); }
   private receive(value: ProtocolMessage): void {
     validateMessage(value); if (value.receiverId !== this.definition.id) throw new Error('Message addressed to another object');

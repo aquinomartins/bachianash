@@ -8,7 +8,8 @@ root.innerHTML = shell();
 const controller = new SimulationController(); let selectedId: string | undefined;
 controller.subscribe(projection => render(root, projection, selectedId));
 root.addEventListener('click', event => {
-  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-event-id]'); if (!target) return;
+  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-event-id], [data-timestamp]'); if (!target) return;
+  const timestamp = target.dataset.timestamp; if (timestamp !== undefined) { selectedId = `time:${timestamp}`; render(root, controller.projection, selectedId); return; }
   const eventId = target.dataset.eventId; if (eventId) { selectedId = eventId; render(root, controller.projection, selectedId); return; }
   if (target.dataset.action === 'connect') controller.connect();
   if (target.dataset.action === 'touch') controller.touchA();
