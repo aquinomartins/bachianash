@@ -5,7 +5,7 @@ import { LocalTransport } from '../src/transport/local-transport.js';
 import { message, type ProtocolMessage } from '../src/protocol/types.js';
 
 describe('local agent coupling', () => {
-  beforeEach(() => vi.useFakeTimers()); afterEach(() => vi.useRealTimers());
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(0); }); afterEach(() => vi.useRealTimers());
   const active = () => { const s = new ArtMechanismSimulation(); s.connect(); vi.advanceTimersByTime(5000); return s; };
   it('starts A, B and C_AB disconnected', () => { const s = new ArtMechanismSimulation(); expect([s.A.state.phase,s.B.state.phase,s.coupling.state]).toEqual(['DISCONNECTED','DISCONNECTED','DISCONNECTED']); });
   it('records CONNECT before recognition and includes domain coupling phases', () => { const s = active(); expect(s.coupling.history.map(event => event.type)).toEqual(expect.arrayContaining(['CONNECT','DETECTED','DISCOVERING','NEGOTIATING','COUPLED','ACTIVE'])); expect(s.coupling.history.slice(0,3).map(event => event.type)).toEqual(['CONNECT','DETECTED','HELLO']); });
@@ -20,4 +20,8 @@ describe('local agent coupling', () => {
   it('rejects incompatible versions and malformed routing', () => { const t=new LocalTransport(); t.register('B',()=>undefined); const incompatible={...message('HELLO','A','B',0,{}),protocolVersion:'2.0'}; expect(()=>t.send(incompatible)).toThrow(/version/); expect(()=>t.send(message('HELLO','A','missing',0,{}))).toThrow(/receiver/); });
   it('puts protocol version 1.0 on every message and event', () => { const s=active(); expect(s.transport.sent.every(x=>x.protocolVersion==='1.0')).toBe(true); expect(s.log.all().every(x=>x.protocolVersion==='1.0')).toBe(true); });
   it('event log freezes historical payloads', () => { const log=new EventLog(); const event=log.append('A','X',0,{value:1}); expect(Object.isFrozen(event.payload)).toBe(true); });
+  it('keeps all timestamps monotonic through an early disconnect', () => { const s=new ArtMechanismSimulation(); s.connect(); vi.advanceTimersByTime(1750); s.disconnect(); const timestamps=s.log.all().map(event=>event.timestamp); expect(timestamps.every((timestamp,index)=>index===0 || timestamp>=timestamps[index-1]!)).toBe(true); expect(timestamps.at(-1)).toBe(1750); });
+  it('records exactly one DISCONNECTED phase for each agent and coupling', () => { const s=active(); s.disconnect(); const disconnected=s.log.all().filter(event=>event.type==='DISCONNECTED'); expect(disconnected.map(event=>event.objectId)).toEqual(['B','A','C_AB']); });
+  it('makes repeated disconnect operations idempotent', () => { const s=active(); s.disconnect(); const count=s.log.all().length; s.disconnect(); s.A.transition('DISCONNECTED',7000); expect(s.log.all()).toHaveLength(count); });
+  it('cancels COUPLED and ACTIVE after an early disconnect', () => { const s=new ArtMechanismSimulation(); s.connect(); vi.advanceTimersByTime(1500); s.disconnect(); vi.advanceTimersByTime(5000); expect(s.log.all().filter(event=>['COUPLED','ACTIVE'].includes(event.type))).toHaveLength(0); });
 });
